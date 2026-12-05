@@ -718,12 +718,13 @@ export function ParsePage() {
         // 保存目录：对话框里点选的目录（已同步自设置 download.default_dir），有值就透传给引擎的 -o
         const outDir = useDownloadOptions.getState().dir || "";
         const withDir = outDir ? ["-o", outDir] : [];
-        Promise.allSettled(urls.map((u) => api.download(u, withDir))).then((rs) => {
-          const bad = rs.filter((r) => r.status === "rejected").length;
-          if (bad) {
-            dispatchToast(<Toast>{bad} 项投递失败，检查登录状态后重试</Toast>, { intent: "error", timeout: 5000 });
-          }
-        });
+        // 一次请求带上全部链接：server 把它们交给同一个 CLI 进程，引擎再按 download.max_concurrent_tasks 并发；
+        // 若按链接连发多个请求，会被 server 的下载队列串行掉，任务数设置看起来就不生效了
+        api
+          .download(urls, withDir)
+          .catch(() =>
+            dispatchToast(<Toast>投递失败，检查登录状态后重试</Toast>, { intent: "error", timeout: 5000 }),
+          );
       }
     }
     // 加入队列的条目在解析页上立即显示为"排队中"，之后随下载推进变为"正在下载"、"已下载"

@@ -514,8 +514,8 @@ async function pumpTaskCommands() {
   }
 }
 
-function enqueueDownload(url, extra) {
-  const item = { url, extra: extra || [], jobId: null, queuedAt: Date.now() };
+function enqueueDownload(urls, extra) {
+  const item = { urls, extra: extra || [], jobId: null, queuedAt: Date.now() };
   dlQueue.push(item);
   pumpDownloads();
   return item;
@@ -527,7 +527,10 @@ async function pumpDownloads() {
   try {
     while (dlQueue.length) {
       const it = dlQueue.shift();
-      const h = runCliStream(['download', it.url, ...it.extra], `download ${it.url}`);
+      // 一个进程吃下全部链接：引擎按 download.max_concurrent_tasks 让这些任务并发，
+      // 而不是每个链接各起一个进程被 dlQueue 串行掉（那样设置看起来就不生效了）
+      const label = it.urls.length > 1 ? `download ${it.urls[0]} 等 ${it.urls.length} 个` : `download ${it.urls[0]}`;
+      const h = runCliStream(['download', ...it.urls, ...it.extra], label);
       it.jobId = h.id;
       await h.done;
     }
@@ -858,9 +861,13 @@ const server = createServer(async (req, res) => {
     }
     if (p === '/api/download' && method === 'POST') {
       const body = await readBody(req);
-      if (!body.url) return json(res, 400, { error: 'url required' });
+      // 兼容单链接（url）与批量（urls）：批量时一个进程吃下全部链接，任务由引擎并发调度
+      const urls = Array.isArray(body.urls)
+        ? body.urls.map(String).filter(Boolean)
+        : String(body.url || '').trim() ? [String(body.url)] : [];
+      if (!urls.length) return json(res, 400, { error: 'url required' });
       // 排队（见 enqueueDownload）：立即返回，任务在后台按提交顺序逐个跑
-      const it = enqueueDownload(String(body.url), body.args);
+      const it = enqueueDownload(urls, body.args);
       return json(res, 202, { ok: true, status: 'queued', id: it.jobId, queueDepth: dlQueue.length });
     }
     if (p === '/api/jobs') {

@@ -75,10 +75,11 @@ export const api = {
       body: JSON.stringify({ url, loadAll: opts?.loadAll, streams: opts?.streams }),
     }),
 
-  download: (url: string, args?: string[]) =>
+  download: (url: string | string[], args?: string[]) =>
     req<{ id: string; status: string }>('/api/download', {
       method: 'POST',
-      body: JSON.stringify({ url, args }),
+      // 批量走 urls：一个进程吃下全部链接，由引擎按 download.max_concurrent_tasks 并发调度
+      body: JSON.stringify({ urls: Array.isArray(url) ? url : [url], args }),
     }),
 
   tasks: (limit = 100) => req<{ ok: boolean; doc?: CliDoc }>(`/api/tasks?limit=${limit}`),
