@@ -1,0 +1,248 @@
+{
+ "title": "控件形态对照：2.x GUI vs web 面板",
+ "generated": "2026-12-03",
+ "scope": "按 2.x 的 qfluentwidgets 控件（SettingComboBox / SettingSlider / SettingSwitchButton / PushSettingCard / 「自定义…」对话框）逐项对照 web 的实际控件",
+ "legend": {
+  "synced": "控件形态与 2.x 同类：该用下拉的是下拉，该用滑杆的是滑杆，该弹选择器的是选择器",
+  "changed": "本轮从纯文本改成了同类控件",
+  "partial": "形态接近但还差一层（2.x 用对话框装，web 内联；或反之）",
+  "diff": "2.x 与 3.x 的数据模型不同，控件也因此不同（有意差异）",
+  "engine": "要先补引擎接口",
+  "na": "Web 形态没有对应物"
+ },
+ "rows": [
+  {
+   "page": "设置",
+   "gui": "下载目录：PushSettingCard，点击弹文件夹选择，卡片上显示路径与可用空间（DownloadPathSettingCard，card.py:145）",
+   "web": "「选择文件夹」按钮 + 目录浏览对话框（子目录列表、上一级、可用空间）",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "同时下载的任务数：SettingSlider（DownloadConcurrencySettingCard，card.py:756）",
+   "web": "滑杆 + 数值",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "单任务连接数：SettingSlider",
+   "web": "滑杆 + 数值",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "失败自动重试次数：SettingSlider（DownloadHandlingSettingCard，card.py:736）",
+   "web": "滑杆 0～10",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "限速：SpeedLimitSettingDialog（开关 + DoubleSpinBox）",
+   "web": "开关 + SpinButton（关掉写 null，即不限速）",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "画质 / 音质 / 编码优先级：PrioritySettingCard → 三个「自定义…」，拖动排序（priority.py）",
+   "web": "三个「自定义…」对话，拖动排序 + 上下移兜底，保存写回 engine 数组",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "弹幕格式：SettingComboBox 单选 xml/ass/json（DanmakuSettingCard）",
+   "web": "多选下拉（引擎的 extras.danmaku_formats 本来就是多值）",
+   "status": "synced"
+  },
+  {
+   "page": "设置",
+   "gui": "字幕格式 / 封面格式 / 容器格式：SettingComboBox",
+   "web": "下拉",
+   "status": "synced"
+  },
+  {
+   "page": "设置",
+   "gui": "附加内容各开关：SettingSwitchButton",
+   "web": "开关",
+   "status": "synced"
+  },
+  {
+   "page": "设置",
+   "gui": "代理：SettingComboBox + 「配置…」对话框（类型 / 地址 / 端口，proxy.py）",
+   "web": "下拉 + 地址输入框内联",
+   "status": "partial"
+  },
+  {
+   "page": "设置",
+   "gui": "User-Agent：「自定义…」对话框（user_agent.py）",
+   "web": "内联文本框",
+   "status": "partial"
+  },
+  {
+   "page": "设置",
+   "gui": "CDN：CDNSettingCard 的「配置…」（ListWidget + 优先级）",
+   "web": "「配置…」列表编辑对话框",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "FFmpeg 来源：SettingComboBox；自定义路径：「浏览…」文件夹选择",
+   "web": "下拉 + 文件夹选择对话框",
+   "status": "changed"
+  },
+  {
+   "page": "设置",
+   "gui": "查重与文件冲突：SettingComboBox（duplicate / file conflict）",
+   "web": "四个下拉（同版本 / 其它版本 / 缺失 / 不可达）",
+   "status": "synced"
+  },
+  {
+   "page": "设置",
+   "gui": "下载内容：MediaOptionsCard 的两个开关（视频流 / 音频流）+ 合并开关",
+   "web": "单选下拉（音视频 / 只视频 / 只音频 / 只附加）",
+   "status": "diff"
+  },
+  {
+   "page": "设置",
+   "gui": "主题 / 明暗 / 强调色 / Mica：ComboBox + 色卡 + 开关",
+   "web": "下拉 + 色卡 + 开关 + 卡片样式与导航样式（3.x 新增）",
+   "status": "synced"
+  },
+  {
+   "page": "设置",
+   "gui": "语言：SettingComboBox（简 / 繁 / English）",
+   "web": "下拉（只有简体，未接 i18n）",
+   "status": "engine"
+  },
+  {
+   "page": "设置",
+   "gui": "窗口行为 / 静音启动 / 关闭动作：Switch + ComboBox",
+   "web": "无",
+   "status": "na"
+  },
+  {
+   "page": "设置",
+   "gui": "配置导入 / 导出 / 重置：DropDownPushButton 菜单",
+   "web": "无（引擎只有 config export / reset）",
+   "status": "engine"
+  },
+  {
+   "page": "设置",
+   "gui": "检查更新：按钮 + 预览版开关",
+   "web": "按钮 + 开关",
+   "status": "synced"
+  },
+  {
+   "page": "设置",
+   "gui": "编号设置：ComboBox + 自定义起始编号（NumberSettingCard）",
+   "web": "无（引擎没有 numbering 配置键）",
+   "status": "engine"
+  },
+  {
+   "page": "设置",
+   "gui": "解析列表 / 剪贴板 / 自动选择：「配置…」对话框（ParseListSettingsDialog 等）",
+   "web": "视图、筛选内联；剪贴板与自动选择没有",
+   "status": "partial"
+  },
+  {
+   "page": "设置",
+   "gui": "MCP 服务器：MCPSettingCard",
+   "web": "无",
+   "status": "engine"
+  },
+  {
+   "page": "下载",
+   "gui": "筛选 / 排序：FilterFlyoutWidget / SortFlyoutWidget",
+   "web": "筛选菜单 + 排序菜单",
+   "status": "synced"
+  },
+  {
+   "page": "下载",
+   "gui": "任务操作：行内按钮 + 右键菜单",
+   "web": "行内按钮 + 「更多」菜单",
+   "status": "synced"
+  },
+  {
+   "page": "解析",
+   "gui": "批量选择：BatchSelectDialog（勾选 / 全选 / 反选）",
+   "web": "选择菜单（全选 / 反选 / 全不选 / 表达式 / 框选）",
+   "status": "synced"
+  },
+  {
+   "page": "解析",
+   "gui": "下载选项：DownloadOptionsDialog（ComboBox 画质 / 编码 + 开关）",
+   "web": "下载选项对话框（单选卡片 + 开关，3.x 设计）",
+   "status": "partial"
+  },
+  {
+   "page": "解析",
+   "gui": "自动解析分页：分页条 + 「自动解析分页」",
+   "web": "来源上的「更多加载方式」「再加载的页数」",
+   "status": "synced"
+  },
+  {
+   "page": "命名",
+   "gui": "规则编辑：FragmentEditView（片段拖拽拼接）",
+   "web": "可视化模板编辑器（片段拖拽 + 预览）",
+   "status": "synced"
+  },
+  {
+   "page": "命名",
+   "gui": "限定词：对话框里逐项设置",
+   "web": "下拉 / 输入框内联",
+   "status": "partial"
+  },
+  {
+   "page": "登录",
+   "gui": "LoginDialog：二维码 + Cookie 两个入口",
+   "web": "LoginDialog：只有二维码",
+   "status": "partial"
+  },
+  {
+   "page": "日志",
+   "gui": "LogViewerDialog：级别 ComboBox + 搜索 + 导出",
+   "web": "日志列表 + 尾部 200 行，无筛选导出",
+   "status": "partial"
+  }
+ ],
+ "entry": "https://<web 入口>:9443（Authelia 登录后可见）",
+ "verify_script": "verify/verify_controls.py",
+ "checks": [
+  {
+   "label": "目录浏览接口可用（/api/fs/dirs 列出子目录与可用空间）",
+   "result": "通过"
+  },
+  {
+   "label": "「同时下载的任务数」是滑杆",
+   "result": "通过"
+  },
+  {
+   "label": "「默认保存位置」是按钮而不是文本框",
+   "result": "通过"
+  },
+  {
+   "label": "点开是文件夹选择对话框，带可用空间",
+   "result": "通过"
+  },
+  {
+   "label": "「画质优先级」是「自定义…」对话框，档位可排序",
+   "result": "通过"
+  },
+  {
+   "label": "优先级顺序保存后写回引擎",
+   "result": "通过",
+   "extra": "8K 下移一位后读回 ['DOLBY_VISION','8K',…]"
+  },
+  {
+   "label": "「弹幕格式」是下拉选择器",
+   "result": "通过"
+  },
+  {
+   "label": "CDN 镜像是「配置…」对话框且可增删",
+   "result": "通过"
+  },
+  {
+   "label": "验收后优先级还原为默认顺序",
+   "result": "通过"
+  }
+ ]
+}

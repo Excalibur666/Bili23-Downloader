@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>控件形态对照</title><style>
+:root{color-scheme:dark}body{margin:0;padding:40px 32px 80px;background:#0e1116;color:#e6edf3;font:15px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:32px 0 10px;color:#9ecbff}
+.sub{color:#8b949e;margin:0 0 16px}ul{color:#8b949e;padding-left:18px}
+table{width:100%;border-collapse:collapse;background:#161b22;border:1px solid #30363d;border-radius:10px;overflow:hidden}
+th,td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top;text-align:left}
+th{background:#1c2430;color:#8b949e;font-size:13px}td{font-size:14px}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap}
+.chip.synced{background:#12351f;color:#7ee787;border:1px solid #2ea04366}
+.chip.changed{background:#0d2b45;color:#79c0ff;border:1px solid #1f6feb66}
+.chip.partial{background:#3a2d10;color:#e3b341;border:1px solid #9e6a0366}
+.chip.diff{background:#2b1f45;color:#d2a8ff;border:1px solid #8957e566}
+.chip.engine{background:#3a1d24;color:#ff7b72;border:1px solid #da363366}
+.chip.na{background:#21262d;color:#8b949e;border:1px solid #30363d}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;margin-top:12px}
+figure{margin:0;background:#161b22;border:1px solid #30363d;border-radius:12px;overflow:hidden}
+figure img{width:100%;display:block}
+figcaption{padding:8px 12px;color:#8b949e;font-size:13px}
+.sum{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 4px}
+</style></head><body>
+<h1>控件形态对照：2.x GUI 与 web 面板</h1>
+<p class="sub">2026-12-03 · 共 32 条 · 基准是 2.x 的 qfluentwidgets 控件</p>
+<div class="sum"><b>同类控件</b> 11 <b>本轮改造</b> 8 <b>接近</b> 7 <b>模型不同</b> 1 <b>待引擎</b> 4 <b>不适用</b> 1</div><ul><li><span class="chip synced">同类控件</span>：控件形态与 2.x 同类：该用下拉的是下拉，该用滑杆的是滑杆，该弹选择器的是选择器</li><li><span class="chip changed">本轮改造</span>：本轮从纯文本改成了同类控件</li><li><span class="chip partial">接近</span>：形态接近但还差一层（2.x 用对话框装，web 内联；或反之）</li><li><span class="chip diff">模型不同</span>：2.x 与 3.x 的数据模型不同，控件也因此不同（有意差异）</li><li><span class="chip engine">待引擎</span>：要先补引擎接口</li><li><span class="chip na">不适用</span>：Web 形态没有对应物</li></ul>
+<h2>设置</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th></tr></thead><tbody><tr><td>下载目录：PushSettingCard，点击弹文件夹选择，卡片上显示路径与可用空间（DownloadPathSettingCard，card.py:145）</td><td>「选择文件夹」按钮 + 目录浏览对话框（子目录列表、上一级、可用空间）</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>同时下载的任务数：SettingSlider（DownloadConcurrencySettingCard，card.py:756）</td><td>滑杆 + 数值</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>单任务连接数：SettingSlider</td><td>滑杆 + 数值</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>失败自动重试次数：SettingSlider（DownloadHandlingSettingCard，card.py:736）</td><td>滑杆 0～10</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>限速：SpeedLimitSettingDialog（开关 + DoubleSpinBox）</td><td>开关 + SpinButton（关掉写 null，即不限速）</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>画质 / 音质 / 编码优先级：PrioritySettingCard → 三个「自定义…」，拖动排序（priority.py）</td><td>三个「自定义…」对话，拖动排序 + 上下移兜底，保存写回 engine 数组</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>弹幕格式：SettingComboBox 单选 xml/ass/json（DanmakuSettingCard）</td><td>多选下拉（引擎的 extras.danmaku_formats 本来就是多值）</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>字幕格式 / 封面格式 / 容器格式：SettingComboBox</td><td>下拉</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>附加内容各开关：SettingSwitchButton</td><td>开关</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>代理：SettingComboBox + 「配置…」对话框（类型 / 地址 / 端口，proxy.py）</td><td>下拉 + 地址输入框内联</td><td><span class="chip partial">接近</span></td></tr>
+<tr><td>User-Agent：「自定义…」对话框（user_agent.py）</td><td>内联文本框</td><td><span class="chip partial">接近</span></td></tr>
+<tr><td>CDN：CDNSettingCard 的「配置…」（ListWidget + 优先级）</td><td>「配置…」列表编辑对话框</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>FFmpeg 来源：SettingComboBox；自定义路径：「浏览…」文件夹选择</td><td>下拉 + 文件夹选择对话框</td><td><span class="chip changed">本轮改造</span></td></tr>
+<tr><td>查重与文件冲突：SettingComboBox（duplicate / file conflict）</td><td>四个下拉（同版本 / 其它版本 / 缺失 / 不可达）</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>下载内容：MediaOptionsCard 的两个开关（视频流 / 音频流）+ 合并开关</td><td>单选下拉（音视频 / 只视频 / 只音频 / 只附加）</td><td><span class="chip diff">模型不同</span></td></tr>
+<tr><td>主题 / 明暗 / 强调色 / Mica：ComboBox + 色卡 + 开关</td><td>下拉 + 色卡 + 开关 + 卡片样式与导航样式（3.x 新增）</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>语言：SettingComboBox（简 / 繁 / English）</td><td>下拉（只有简体，未接 i18n）</td><td><span class="chip engine">待引擎</span></td></tr>
+<tr><td>窗口行为 / 静音启动 / 关闭动作：Switch + ComboBox</td><td>无</td><td><span class="chip na">不适用</span></td></tr>
+<tr><td>配置导入 / 导出 / 重置：DropDownPushButton 菜单</td><td>无（引擎只有 config export / reset）</td><td><span class="chip engine">待引擎</span></td></tr>
+<tr><td>检查更新：按钮 + 预览版开关</td><td>按钮 + 开关</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>编号设置：ComboBox + 自定义起始编号（NumberSettingCard）</td><td>无（引擎没有 numbering 配置键）</td><td><span class="chip engine">待引擎</span></td></tr>
+<tr><td>解析列表 / 剪贴板 / 自动选择：「配置…」对话框（ParseListSettingsDialog 等）</td><td>视图、筛选内联；剪贴板与自动选择没有</td><td><span class="chip partial">接近</span></td></tr>
+<tr><td>MCP 服务器：MCPSettingCard</td><td>无</td><td><span class="chip engine">待引擎</span></td></tr></tbody></table>
+<h2>下载</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th></tr></thead><tbody><tr><td>筛选 / 排序：FilterFlyoutWidget / SortFlyoutWidget</td><td>筛选菜单 + 排序菜单</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>任务操作：行内按钮 + 右键菜单</td><td>行内按钮 + 「更多」菜单</td><td><span class="chip synced">同类控件</span></td></tr></tbody></table>
+<h2>解析</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th></tr></thead><tbody><tr><td>批量选择：BatchSelectDialog（勾选 / 全选 / 反选）</td><td>选择菜单（全选 / 反选 / 全不选 / 表达式 / 框选）</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>下载选项：DownloadOptionsDialog（ComboBox 画质 / 编码 + 开关）</td><td>下载选项对话框（单选卡片 + 开关，3.x 设计）</td><td><span class="chip partial">接近</span></td></tr>
+<tr><td>自动解析分页：分页条 + 「自动解析分页」</td><td>来源上的「更多加载方式」「再加载的页数」</td><td><span class="chip synced">同类控件</span></td></tr></tbody></table>
+<h2>命名</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th></tr></thead><tbody><tr><td>规则编辑：FragmentEditView（片段拖拽拼接）</td><td>可视化模板编辑器（片段拖拽 + 预览）</td><td><span class="chip synced">同类控件</span></td></tr>
+<tr><td>限定词：对话框里逐项设置</td><td>下拉 / 输入框内联</td><td><span class="chip partial">接近</span></td></tr></tbody></table>
+<h2>登录</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th></tr></thead><tbody><tr><td>LoginDialog：二维码 + Cookie 两个入口</td><td>LoginDialog：只有二维码</td><td><span class="chip partial">接近</span></td></tr></tbody></table>
+<h2>日志</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th></tr></thead><tbody><tr><td>LogViewerDialog：级别 ComboBox + 搜索 + 导出</td><td>日志列表 + 尾部 200 行，无筛选导出</td><td><span class="chip partial">接近</span></td></tr></tbody></table>
+<h2>端到端验收</h2>
+<p class="sub">入口 https://<web 入口>:9443（Authelia 登录后可见） · 脚本 <code>verify/verify_controls.py</code></p>
+<table><thead><tr><th>检查项</th><th>结果</th><th>备注</th></tr></thead><tbody><tr><td>目录浏览接口可用（/api/fs/dirs 列出子目录与可用空间）</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>「同时下载的任务数」是滑杆</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>「默认保存位置」是按钮而不是文本框</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>点开是文件夹选择对话框，带可用空间</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>「画质优先级」是「自定义…」对话框，档位可排序</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>优先级顺序保存后写回引擎</td><td><span class='chip synced'>通过</span></td><td class='note'>8K 下移一位后读回 [&#x27;DOLBY_VISION&#x27;,&#x27;8K&#x27;,…]</td></tr>
+<tr><td>「弹幕格式」是下拉选择器</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>CDN 镜像是「配置…」对话框且可增删</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>验收后优先级还原为默认顺序</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr></tbody></table>
+<h2>截图</h2>
+<div class="gallery"><figure><img src='shots/ui-35-settings-controls.png' alt='设置页：下载目录是按钮、并发/重试是滑杆、限速是开关加数值'><figcaption>设置页：下载目录是按钮、并发/重试是滑杆、限速是开关加数值</figcaption></figure>
+<figure><img src='shots/ui-36-dir-picker.png' alt='文件夹选择对话框：子目录、上一级、可用空间'><figcaption>文件夹选择对话框：子目录、上一级、可用空间</figcaption></figure>
+<figure><img src='shots/ui-37-priority.png' alt='画质优先级对话框：拖动排序'><figcaption>画质优先级对话框：拖动排序</figcaption></figure>
+<figure><img src='shots/ui-38-formats.png' alt='附加内容：弹幕格式为下拉，字幕/封面格式同为下拉'><figcaption>附加内容：弹幕格式为下拉，字幕/封面格式同为下拉</figcaption></figure></div>
+</body></html>

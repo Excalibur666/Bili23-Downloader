@@ -1,0 +1,370 @@
+/**
+ * 媒体库（主推功能）：海报墙 / 列表两种视图，文件状态（存在 / 缺失 / 无法访问）、变体、根目录离线提示与重新指定位置
+ * （草案 03；L2 的海报墙与元数据刷新在 P6，demo 先把样子定下来）。
+ */
+import { useEffect, useMemo, useState } from "react";
+import {
+  Badge,
+  Button,
+  DrawerBody,
+  DrawerHeader,
+  DrawerHeaderTitle,
+  Input,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
+  MessageBarTitle,
+  Menu,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  OverlayDrawer,
+  Tab,
+  TabList,
+  Text,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
+import {
+  Add20Regular,
+  ArrowSync20Regular,
+  Dismiss24Regular,
+  Filter20Regular,
+  FolderOpen20Regular,
+  Grid20Regular,
+  List20Regular,
+  Search20Regular,
+  ArrowRouting20Regular,
+  FolderAdd20Regular,
+} from "@fluentui/react-icons";
+import { motion } from "motion/react";
+import { FILE_STATE_LABEL, ROOTS, makeLibrary, workState, type FileState, type LibraryWork } from "../../mock/library";
+import { fmtBytes } from "../../mock/rand";
+import { Cover } from "../../components/Cover";
+import { enter } from "../../theme/motion";
+import { PAGE_PAD, PageTitle } from "../../components/PageTitle";
+import { isLive, syncLibrary, useLibrary, useUi } from "../../store";
+import { api } from "../../api";
+import { DirPickerDialog } from "../../components/EngineDialogs";
+
+const useStyles = makeStyles({
+  root: { display: "flex", flexDirection: "column", height: "100%" },
+  head: { padding: `${PAGE_PAD.top}px 20px 8px ${PAGE_PAD.left}px`, display: "flex", alignItems: "baseline", gap: "12px" },
+  bar: { display: "flex", alignItems: "center", gap: "8px", padding: "4px 16px 10px", flexWrap: "wrap" },
+  scroll: { flex: 1, overflow: "auto", padding: "4px 20px 24px" },
+  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "18px 16px" },
+  poster: { cursor: "pointer", display: "grid", gap: "6px", background: "transparent", border: "none", padding: 0, textAlign: "left", color: "inherit", fontFamily: "inherit" },
+  posterImg: { aspectRatio: "3 / 4", borderRadius: "var(--b23-r-l)", overflow: "hidden", boxShadow: "var(--b23-shadow)", position: "relative" },
+  posterTitle: { fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  muted: { fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground3 },
+  stateDot: { position: "absolute", top: "8px", right: "8px" },
+  table: { width: "100%", borderCollapse: "separate", borderSpacing: "0 4px", fontSize: tokens.fontSizeBase300 },
+  tr: { background: "var(--b23-card)", cursor: "pointer", ":hover": { background: "var(--b23-card-hover)" } },
+  td: { padding: "8px 10px", ":first-child": { borderRadius: "var(--b23-r-m) 0 0 var(--b23-r-m)" }, ":last-child": { borderRadius: "0 var(--b23-r-m) var(--b23-r-m) 0" } },
+  entry: { display: "grid", gap: "4px", padding: "10px 0", borderBottom: "1px solid var(--b23-stroke)" },
+  variant: { display: "flex", alignItems: "center", gap: "8px", fontSize: tokens.fontSizeBase200 },
+});
+
+const STATE_COLOR: Record<FileState, "success" | "warning" | "informative" | "subtle"> = {
+  present: "success",
+  missing: "warning",
+  unreachable: "informative",
+  unknown: "subtle",
+};
+
+function StateBadge({ state }: { state: FileState }) {
+  return (
+    <Badge appearance={state === "present" ? "tint" : "filled"} color={STATE_COLOR[state]} size="small" shape="rounded">
+      {FILE_STATE_LABEL[state]}
+    </Badge>
+  );
+}
+
+export function LibraryPage() {
+  const s = useStyles();
+  // live（连上了后端）时读引擎的媒体库，否则用 demo 的模拟数据
+  const demoWorks = useMemo(makeLibrary, []);
+  const liveMode = isLive();
+  const liveLoaded = useLibrary((x) => x.loaded);
+  const liveWorks = useLibrary((x) => x.works);
+  const liveRoots = useLibrary((x) => x.roots);
+  const liveLoading = useLibrary((x) => x.loading);
+  const liveError = useLibrary((x) => x.error);
+  const syncLib = useLibrary((x) => x.loaded);
+  useEffect(() => {
+    if (liveMode) void syncLibrary();
+  }, [liveMode, syncLib]);
+  const works = liveMode ? (liveLoaded ? liveWorks : []) : demoWorks;
+  const roots = liveMode && liveRoots.length ? liveRoots : ROOTS;
+  const [view, setView] = useState<"wall" | "list">("wall");
+  const [pickOpen, setPickOpen] = useState(false);
+  const [adopt, setAdopt] = useState<{ busy: boolean; msg: string; err: boolean }>({ busy: false, msg: "", err: false });
+  const [filter, setFilter] = useState<"all" | FileState>("all");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<LibraryWork | null>(null);
+  /** 接管目录：`library adopt` 只读扫描，识别 2.x 的 JSON 元数据 / NFO，不认识的只计数 */
+  const runAdopt = async (dir: string) => {
+    setAdopt({ busy: true, msg: "", err: false });
+    try {
+      const r = await api.adopt(dir);
+      const rep = (r.doc?.result ?? null) as null | { registered?: number; already_known?: number; part_unresolved?: number; unrecognized?: number };
+      if (!r.ok || !rep) {
+        setAdopt({ busy: false, err: true, msg: (r.stderr || "接管失败").slice(-200) });
+        return;
+      }
+      const parts = [
+        `登记 ${rep.registered ?? 0} 项`,
+        (rep.already_known ?? 0) > 0 ? `已在库 ${rep.already_known}` : "",
+        (rep.part_unresolved ?? 0) > 0 ? `分P待确认 ${rep.part_unresolved}` : "",
+        (rep.unrecognized ?? 0) > 0 ? `未识别 ${rep.unrecognized}` : "",
+      ].filter(Boolean);
+      setAdopt({ busy: false, err: false, msg: `已扫描 ${dir}：${parts.join("，")}` });
+      await syncLibrary();
+    } catch (e) {
+      setAdopt({ busy: false, err: true, msg: String((e as Error).message || e) });
+    }
+  };
+  const searchFocus = useUi((x) => x.searchFocus);
+  const setSearchFocus = useUi((x) => x.setSearchFocus);
+  // 全局搜索选中某个作品：直接打开它的详情
+  useEffect(() => {
+    if (searchFocus?.kind !== "library") return;
+    const w = works.find((x) => x.id === searchFocus.id);
+    setSearchFocus(null);
+    if (w) setOpen(w);
+  }, [searchFocus, setSearchFocus, works]);
+  const offlineRoot = roots.find((r) => !r.online) ?? null;
+  const offline = offlineRoot ? works.filter((w) => w.root === offlineRoot.path).length : 0;
+  const shown = works.filter((w) => (filter === "all" || workState(w) === filter) && (!q || w.title.includes(q)));
+  const totalSize = works.reduce((n, w) => n + w.entries.reduce((m, e) => m + e.variants.reduce((k, v) => k + v.size, 0), 0), 0);
+  const missing = works.filter((w) => workState(w) === "missing").length;
+
+  return (
+    <div className={s.root}>
+      <div className={s.head}>
+        <PageTitle>媒体库</PageTitle>
+        <span className={s.muted}>
+          {works.length} 个作品 · {works.reduce((n, w) => n + w.entries.length, 0)} 个条目 · {fmtBytes(totalSize)}
+        </span>
+        <div style={{ flex: 1 }} />
+        {liveMode && (
+          <Button size="small" icon={<FolderAdd20Regular />} disabled={adopt.busy} onClick={() => setPickOpen(true)}>
+            {adopt.busy ? "正在扫描…" : "接管目录…"}
+          </Button>
+        )}
+      </div>
+      {adopt.msg && (
+        <div style={{ padding: "0 16px 8px" }}>
+          <MessageBar intent={adopt.err ? "error" : "success"}>
+            <MessageBarBody>{adopt.msg}</MessageBarBody>
+          </MessageBar>
+        </div>
+      )}
+      {offline > 0 && (
+        <div style={{ padding: "0 16px 8px" }}>
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              <MessageBarTitle>{offlineRoot?.path}</MessageBarTitle>
+              未找到，请检查路径是否存在或重新指定位置。
+            </MessageBarBody>
+            <MessageBarActions>
+              <Button size="small" icon={<ArrowRouting20Regular />}>
+                重新指定位置
+              </Button>
+            </MessageBarActions>
+          </MessageBar>
+        </div>
+      )}
+      {liveMode && (liveLoading || liveError) && (
+        <div style={{ padding: "0 16px 8px" }}>
+          <MessageBar intent={liveError ? "error" : "info"}>
+            <MessageBarBody>{liveError ? `读取媒体库失败：${liveError}` : "正在读取引擎的媒体库…"}</MessageBarBody>
+          </MessageBar>
+        </div>
+      )}
+      {liveMode && liveLoaded && !liveLoading && works.length === 0 && !liveError && (
+        <div style={{ padding: "0 16px 8px" }}>
+          <MessageBar intent="info">
+            <MessageBarBody>媒体库里还没有条目：先解析并下载一个视频，它会自动登记进来；已有的文件可以用右上角「接管目录…」扫描进来。</MessageBarBody>
+          </MessageBar>
+        </div>
+      )}
+      <div className={s.bar}>
+        <TabList size="small" selectedValue={view} onTabSelect={(_, d) => setView(d.value as "wall" | "list")}>
+          <Tab value="wall" icon={<Grid20Regular />}>
+            海报墙
+          </Tab>
+          <Tab value="list" icon={<List20Regular />}>
+            列表
+          </Tab>
+        </TabList>
+        <div style={{ flex: 1 }} />
+        <Input size="small" value={q} onChange={(_, d) => setQ(d.value)} contentBefore={<Search20Regular />} placeholder="搜索作品" style={{ width: 200 }} />
+        {/* 按文件状态筛选：收进一个按钮，选了条件时按钮上显示当前条件 */}
+        <Menu
+          checkedValues={{ state: [filter] }}
+          onCheckedValueChange={(_, d) => setFilter((d.checkedItems[0] ?? "all") as typeof filter)}
+          positioning={{ align: "end" }}
+        >
+          <MenuTrigger disableButtonEnhancement>
+            <Button size="small" appearance={filter === "all" ? "secondary" : "primary"} icon={<Filter20Regular />}>
+              {filter === "all" ? "筛选" : filter === "missing" ? "缺失" : "无法访问"}
+            </Button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItemRadio name="state" value="all" secondaryContent={works.length}>
+                全部
+              </MenuItemRadio>
+              <MenuItemRadio name="state" value="missing" secondaryContent={missing}>
+                缺失
+              </MenuItemRadio>
+              <MenuItemRadio name="state" value="unreachable" secondaryContent={offline}>
+                无法访问
+              </MenuItemRadio>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <Button size="small" icon={<ArrowSync20Regular />}>
+          检查文件
+        </Button>
+        <Button size="small" appearance="primary" icon={<Add20Regular />}>
+          添加文件夹
+        </Button>
+      </div>
+      <div className={s.scroll}>
+        {view === "wall" ? (
+          <div className={s.grid}>
+            {shown.map((w, i) => {
+              const st = workState(w);
+              return (
+                <motion.button
+                  key={w.id}
+                  className={s.poster}
+                  onClick={() => setOpen(w)}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0, transition: { ...enter, delay: Math.min(i, 16) * 0.02 } }}
+                  whileHover={{ y: -4 }}
+                >
+                  <div className={s.posterImg}>
+                    <Cover seed={w.coverSeed} coverKey={w.key} ratio="poster" dim={st === "unreachable"} />
+                    {st !== "present" && (
+                      <span className={s.stateDot}>
+                        <StateBadge state={st} />
+                      </span>
+                    )}
+                  </div>
+                  <div className={s.posterTitle}>{w.title}</div>
+                  <div className={s.muted}>
+                    {w.kind} · {w.entries.length} 项 · {w.year}
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+        ) : (
+          <table className={s.table}>
+            <thead>
+              <tr className={s.muted} style={{ textAlign: "left" }}>
+                <th className={s.td}>作品</th>
+                <th className={s.td}>类型</th>
+                <th className={s.td}>条目</th>
+                <th className={s.td}>状态</th>
+                <th className={s.td}>位置</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((w) => (
+                <tr key={w.id} className={s.tr} onClick={() => setOpen(w)}>
+                  <td className={s.td}>
+                    <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <span style={{ width: 30, height: 40, borderRadius: 4, overflow: "hidden", flexShrink: 0 }}>
+                        <Cover seed={w.coverSeed} coverKey={w.key} ratio="poster" />
+                      </span>
+                      <Text weight="semibold">{w.title}</Text>
+                    </span>
+                  </td>
+                  <td className={s.td}>{w.kind}</td>
+                  <td className={s.td}>{w.entries.length}</td>
+                  <td className={s.td}>
+                    <StateBadge state={workState(w)} />
+                  </td>
+                  <td className={s.td}>
+                    <span className={s.muted}>{w.root}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <OverlayDrawer open={!!open} onOpenChange={(_, d) => !d.open && setOpen(null)} position="end" size="medium">
+        {open && (
+          <>
+            <DrawerHeader>
+              <DrawerHeaderTitle action={<Button appearance="subtle" icon={<Dismiss24Regular />} onClick={() => setOpen(null)} aria-label="关闭" />}>
+                {open.title}
+              </DrawerHeaderTitle>
+            </DrawerHeader>
+            <DrawerBody>
+              <div style={{ display: "flex", gap: 16, marginBottom: 16 }}>
+                <div style={{ width: 120, borderRadius: 10, overflow: "hidden", flexShrink: 0, aspectRatio: "3 / 4" }}>
+                  <Cover seed={open.coverSeed} coverKey={open.key} ratio="poster" />
+                </div>
+                <div style={{ display: "grid", gap: 6, alignContent: "start" }}>
+                  <Text>
+                    {open.kind} · {open.up} · {open.year}
+                  </Text>
+                  <span className={s.muted}>{open.root}</span>
+                  <StateBadge state={workState(open)} />
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                    <Button size="small" icon={<FolderOpen20Regular />}>
+                      打开文件夹
+                    </Button>
+                    <Button size="small" icon={<ArrowSync20Regular />}>
+                      检查文件
+                    </Button>
+                    <Button size="small" icon={<ArrowRouting20Regular />}>
+                      重新指定位置
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              <Text weight="semibold">条目与文件</Text>
+              {open.entries.map((e) => (
+                <div key={e.id} className={s.entry}>
+                  <Text>{e.title}</Text>
+                  {e.variants.map((v) => (
+                    <div key={v.label} className={s.variant}>
+                      <Badge appearance="outline" size="small" shape="rounded">
+                        {v.label}
+                      </Badge>
+                      <StateBadge state={v.state} />
+                      <span className={s.muted}>{fmtBytes(v.size)}</span>
+                      <span className={s.muted} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
+                        {v.path}
+                      </span>
+                      {v.state === "missing" && (
+                        <Button size="small" appearance="subtle">
+                          查找文件
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </DrawerBody>
+          </>
+        )}
+      </OverlayDrawer>
+      <DirPickerDialog
+        open={pickOpen}
+        onOpenChange={setPickOpen}
+        initial={String(liveRoots[0]?.path || "/downloads")}
+        onPick={(dir) => void runAdopt(dir)}
+      />
+    </div>
+  );
+}

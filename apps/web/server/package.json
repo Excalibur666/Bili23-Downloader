@@ -1,0 +1,14 @@
+{
+  "name": "bili23-web-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Bili23 Downloader 3.x CLI 的 Web 薄后端（REST + SSE，零依赖）",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>Bili23 web 面板 vs 2.x GUI：对照</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;padding:40px 32px 80px;background:#0e1116;color:#e6edf3;font:15px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:17px;margin:34px 0 10px;color:#9ecbff}
+.sub{color:#8b949e;margin:0 0 18px}
+ul{color:#8b949e;padding-left:18px}
+table{width:100%;border-collapse:collapse;background:#161b22;border:1px solid #30363d;border-radius:10px;overflow:hidden}
+th,td{padding:9px 12px;border-bottom:1px solid #21262d;vertical-align:top;text-align:left}
+th{background:#1c2430;color:#8b949e;font-weight:600;font-size:13px}
+td{font-size:14px}
+td.note{color:#8b949e;font-size:13px}
+tr:last-child td{border-bottom:0}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap}
+.chip.synced{background:#12351f;color:#7ee787;border:1px solid #2ea04366}
+.chip.added{background:#0d2b45;color:#79c0ff;border:1px solid #1f6feb66}
+.chip.partial{background:#3a2d10;color:#e3b341;border:1px solid #9e6a0366}
+.chip.engine{background:#3a1d24;color:#ff7b72;border:1px solid #da363366}
+.chip.na{background:#21262d;color:#8b949e;border:1px solid #30363d}
+.sum{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 4px;color:#c9d1d9}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;margin-top:12px}
+figure{margin:0;background:#161b22;border:1px solid #30363d;border-radius:12px;overflow:hidden}
+figure img{width:100%;display:block}
+figcaption{padding:8px 12px;color:#8b949e;font-size:13px}
+code{background:#21262d;padding:1px 5px;border-radius:4px;font-size:13px}
+</style></head><body>
+<h1>Bili23 web 面板 与 2.x GUI 的交互 / 能力对照</h1>
+<p class="sub">2026-12-03 · 共 54 条 · 基准为 2.x 只读仓库的界面模块与其 129 个翻译上下文</p>
+<div class="sum"><b>一致</b> 25 <b>本轮补齐</b> 11 <b>部分</b> 11 <b>待引擎</b> 4 <b>不适用</b> 3</div>
+<ul><li><span class="chip synced">一致</span>：行为一致：同样的入口、同样的结果</li><li><span class="chip added">本轮补齐</span>：本轮补齐（原先缺失或不落引擎）</li><li><span class="chip partial">部分</span>：入口在，但覆盖面或落点不如 2.x</li><li><span class="chip engine">待引擎</span>：需要引擎（bili23 CLI）先提供接口，前端无法单独完成</li><li><span class="chip na">不适用</span>：Web 形态没有对应物（桌面窗口、托盘、本地文件夹等）</li></ul>
+<h2>主窗口</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>五个一级页面：解析 / 下载 / 收藏 / 关于 / 设置</td><td>解析 / 下载 / 媒体库 / 命名规则 / 设置，收藏是弹层，关于在设置页内</td><td><span class="chip partial">部分</span></td><td class='note'>3.x 的信息架构有意不同（ADR-008、docs/ux/02）：媒体库与命名规则是新增的一级页面</td></tr>
+<tr><td>首次使用欢迎引导（查看 / 跳过）</td><td>FirstRunDialog</td><td><span class="chip synced">一致</span></td><td class='note'>src/dialogs/FirstRunDialog.tsx</td></tr>
+<tr><td>启动检查：下载目录无效、未找到 FFmpeg、命名规则已重置</td><td>只在设置 → 高级里手动跑 doctor</td><td><span class="chip partial">部分</span></td><td class='note'>启动期的主动检查没有搬到 web；doctor 结果已接真</td></tr>
+<tr><td>未登录时的限制提示（请先登录账号）</td><td>登录弹窗 + 下载失败 toast</td><td><span class="chip partial">部分</span></td><td class='note'>没有专门的「需要登录」对话框</td></tr></tbody></table>
+<h2>解析</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>链接输入、粘贴并解析、回车解析</td><td>空标签的输入框、标题栏全局搜索回车、Cmd/Ctrl+Enter 下载</td><td><span class="chip synced">一致</span></td><td class='note'>pages/parse/ParsePage.tsx</td></tr>
+<tr><td>批量解析（一次贴多个链接）</td><td>多行输入 → 后端拆成多个参数交给 `bili23 parse &lt;链接…&gt;`</td><td><span class="chip added">本轮补齐</span></td><td class='note'>原先多行被当成一个参数字符串，实际只解析第一条</td></tr>
+<tr><td>解析记录（ParseHistoryDialog）</td><td>解析页的「解析记录」弹层：最近 15 条，点一条重新解析，可清空</td><td><span class="chip added">本轮补齐</span></td><td class='note'>引擎没有历史接口，记录由 web 后端落盘到 data/web-parse-history.json</td></tr>
+<tr><td>批量选择（BatchSelectDialog：全选 / 反选 / 勾选）</td><td>来源头全选 / 反选 / 全不选 + 表达式选择 + 框选 + Shift 连选</td><td><span class="chip synced">一致</span></td><td class='note'>表达式选择是 3.x 增强</td></tr>
+<tr><td>下载选项（画质 / 编码 / 音质 / 内容 / 附加内容 / 保存目录）</td><td>DownloadOptionsDialog，可设为下次不再弹</td><td><span class="chip synced">一致</span></td><td class='note'>pages/parse/DownloadOptionsDialog.tsx</td></tr>
+<tr><td>下载所选项目</td><td>逐条投给引擎，优先用引擎给的条目地址（番剧 / 课堂也能下）</td><td><span class="chip added">本轮补齐</span></td><td class='note'>原先只用 bvid，番剧、课堂、合集条目会被判「没有视频号」拒绝</td></tr>
+<tr><td>自动解析分页 / 加载剩余页</td><td>来源上的「更多加载方式」与「再加载的页数」（--load-all）</td><td><span class="chip synced">一致</span></td><td class='note'>pages/parse/Views.tsx</td></tr>
+<tr><td>重复下载任务跳过提示</td><td>DuplicateDialog（查重后跳过 / 另存 / 替换）</td><td><span class="chip synced">一致</span></td><td class='note'>引擎侧查重按条目，不分输出目录</td></tr>
+<tr><td>条目右键菜单：全选 / 反选 / 解析此项 / 在浏览器中打开 / 下载为单个视频 / 查看元数据 / 更新媒体信息 / 查看分P / 查看封面 / 复制</td><td>只有来源级菜单；条目没有右键菜单</td><td><span class="chip partial">部分</span></td><td class='note'>引擎已给条目 url 与封面地址，具备补齐的数据基础，本轮未做</td></tr>
+<tr><td>解析列表列设置与排序（ParseListSettingsDialog）</td><td>筛选 + 搜索 + 卡片/树/单视频三种视图，没有列排序</td><td><span class="chip partial">部分</span></td><td class='note'>卡片视图按序号排列</td></tr>
+<tr><td>解析失败提示</td><td>来源上标失败原因 + toast</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr></tbody></table>
+<h2>下载</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>状态分段与筛选（全部 / 进行中 / 需要处理 / 已完成）</td><td>同样的四段 + 内容类型、画质筛选</td><td><span class="chip synced">一致</span></td><td class='note'>pages/downloads/DownloadsPage.tsx</td></tr>
+<tr><td>排序：创建时间 / 标题 / 文件大小 / 下载进度 / 完成时间</td><td>加入时间 / 标题 / 文件大小 / 下载进度（缺完成时间）</td><td><span class="chip partial">部分</span></td><td class='note'>任务摘要里有 completed_at_ms，接进来即可</td></tr>
+<tr><td>全部开始 / 全部暂停</td><td>排队中的走 `task run`，已暂停的走 `task resume`，失败的自动 `task retry`</td><td><span class="chip added">本轮补齐</span></td><td class='note'>原先只改前端状态，下一次同步就被引擎改回来</td></tr>
+<tr><td>暂停 / 继续 / 重试（单个任务）</td><td>同上，逐任务落引擎</td><td><span class="chip added">本轮补齐</span></td><td class='note'></td></tr>
+<tr><td>删除任务</td><td>`task remove`（不动文件）</td><td><span class="chip added">本轮补齐</span></td><td class='note'></td></tr>
+<tr><td>清除记录</td><td>把已完成 / 已跳过的任务记录删掉</td><td><span class="chip added">本轮补齐</span></td><td class='note'></td></tr>
+<tr><td>重新解析</td><td>任务菜单里按来源键还原条目地址，回解析页新开标签</td><td><span class="chip added">本轮补齐</span></td><td class='note'>ugc → av 链接，番剧 → ep 链接</td></tr>
+<tr><td>重新下载</td><td>失败任务的「重试」</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>编辑下载选项（对排队中的任务改画质等）</td><td>没有</td><td><span class="chip engine">待引擎</span></td><td class='note'>CLI 没有修改任务选项的命令</td></tr>
+<tr><td>打开下载目录 / 打开所在文件夹</td><td>改为「复制文件路径」</td><td><span class="chip na">不适用</span></td><td class='note'>浏览器不能打开 NAS 上的文件夹；文件管理仍走 fnOS / SMB</td></tr>
+<tr><td>下载预览条（将下载：视频 / 音频 / 弹幕 / 字幕 / 封面 / 章节 / 元数据）</td><td>没有</td><td><span class="chip engine">待引擎</span></td><td class='note'>任务摘要里没有这几项的内容标记，前端无从显示</td></tr>
+<tr><td>任务详情与日志</td><td>行内菜单只剩复制与删除，没有详情面板</td><td><span class="chip partial">部分</span></td><td class='note'>`task get` 与 /api/logs 都已具备，可直接做一个详情抽屉</td></tr></tbody></table>
+<h2>收藏</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>稍后再看 / 历史记录 / 粘贴收藏夹链接</td><td>收藏弹层三项都已接真</td><td><span class="chip synced">一致</span></td><td class='note'>shell/FavoritesPanel.tsx；未登录时面板只显示登录提示（这也是登录态没刷新时看起来空空的原因）</td></tr>
+<tr><td>我创建的收藏夹清单、关注的 UP 主、番剧订阅</td><td>收藏弹层：收藏夹 / 订阅合集 / 追番追剧 / 稍后再看 / 历史记录，五类与 2.x 对齐</td><td><span class="chip synced">一致</span></td><td class='note'>收藏夹与订阅合集读官方 Web 接口（订阅合集用原主 mid 拼链接）；追番需要 wbi 签名，后端代签</td></tr></tbody></table>
+<h2>登录</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>扫码登录（二维码 / 状态轮询 / 取消）</td><td>LoginDialog：后端起 `login qr`，解析半块二维码矩阵画真图</td><td><span class="chip synced">一致</span></td><td class='note'>扫码确认需要真人拿手机；登录态在启动、窗口聚焦与每 60 秒从引擎重新读，账号卡显示昵称/头像/会员状态</td></tr>
+<tr><td>Cookie 导入登录</td><td>只有扫码</td><td><span class="chip partial">部分</span></td><td class='note'>/api/login/cookie 已存在，前端没做入口</td></tr>
+<tr><td>退出登录 / 登录状态</td><td>设置 → 账号的退出、侧栏登录态</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr></tbody></table>
+<h2>命名</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>规则库与多类型规则（番剧 / 合集 / 多P / 单视频分别设置）</td><td>规则库 + 分类规则 + 默认标记</td><td><span class="chip synced">一致</span></td><td class='note'>pages/naming/NamingPage.tsx</td></tr>
+<tr><td>变量片段编辑器（拖拽、格式化、预览）</td><td>可视化编辑器与预览在</td><td><span class="chip partial">部分</span></td><td class='note'>引擎只执行内置规则，自定义模板还不能落盘执行（docs/design/02 的实现状态）</td></tr>
+<tr><td>JSON / 弹幕 / 字幕限定词、时区、260 兼容</td><td>已接真并写回引擎</td><td><span class="chip synced">一致</span></td><td class='note'>naming.qualifiers.*、naming.timezone、naming.os_compat</td></tr></tbody></table>
+<h2>设置</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>下载：目录 / 并发 / 连接数 / 重试 / 下载内容 / 画质编码优先级</td><td>文件夹选择对话框（含可用空间）+ 滑杆 + 优先级对话框，全部接真</td><td><span class="chip synced">一致</span></td><td class='note'>components/EngineSettings.tsx</td></tr>
+<tr><td>限速（SpeedLimitSettingDialog）</td><td>「限速」开关 + 数值框（关掉写 null 即不限速）</td><td><span class="chip added">本轮补齐</span></td><td class='note'>控件形态见 docs/ux/05-controls-parity.md</td></tr>
+<tr><td>CDN 节点（CDNSettingCard / CDNServerDialog）</td><td>「配置…」列表编辑对话框（国内 / 海外）</td><td><span class="chip added">本轮补齐</span></td><td class='note'>download.cdn_mirrors_cn / _ov</td></tr>
+<tr><td>代理 / User-Agent / HTTP2 / API 并发</td><td>network 组全部接真</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>后处理：容器 / 合并 / 并发 / M4A→MP3 / FFmpeg 来源</td><td>postprocess 组接真</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>附加内容：弹幕 / 字幕 / 封面 / 章节 / NFO / JSON 元数据</td><td>extras 组接真（含嵌入选项）</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>查重策略（同版本 / 其他版本 / 缺失 / 不可达）</td><td>library.dedup.* 四项接真</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>解析：翻页间隔 / 批次间隔 / 自动定位 / 恢复会话 / 后台解析 / 休眠</td><td>parse 组全部接真</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>软件更新：包含预览版</td><td>update.include_prerelease + 检查更新</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr>
+<tr><td>外观：主题 / 强调色 / 卡片样式 / 导航栏 / 明暗 / 动效</td><td>本地偏好，存浏览器</td><td><span class="chip synced">一致</span></td><td class='note'>只作用于界面本身，与 2.x 的 PersonalizationCard 同性质</td></tr>
+<tr><td>语言切换（简体 / 繁体 / English）</td><td>只有简体中文</td><td><span class="chip engine">待引擎</span></td><td class='note'>3.x 还没做 i18n 资源与语言键</td></tr>
+<tr><td>显示缩放（界面缩放比例）</td><td>用浏览器缩放</td><td><span class="chip na">不适用</span></td><td class='note'>Web 形态由浏览器负责</td></tr>
+<tr><td>窗口行为 / 托盘 / 剪贴板监听 / 退出确认 / 隐私政策</td><td>没有</td><td><span class="chip na">不适用</span></td><td class='note'>桌面应用专有</td></tr>
+<tr><td>日志查看器（级别筛选、导出）</td><td>列表 + 尾部 200 行</td><td><span class="chip partial">部分</span></td><td class='note'>没有筛选与导出</td></tr>
+<tr><td>检查更新 / 关于（版本、许可）</td><td>EngineInfo：引擎版本、平台、路径、数据目录、检查更新</td><td><span class="chip synced">一致</span></td><td class='note'>components/EngineInfo.tsx</td></tr>
+<tr><td>诊断（doctor）</td><td>设置 → 高级运行 doctor 并逐项列出</td><td><span class="chip synced">一致</span></td><td class='note'></td></tr></tbody></table>
+<h2>错误</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>网络错误对话框（原因、重试、复制错误）</td><td>toast</td><td><span class="chip partial">部分</span></td><td class='note'>没有可重试、可复制详情的错误面板</td></tr></tbody></table>
+<h2>扩展</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>MCP 服务器设置（MCPSettingCard）</td><td>没有</td><td><span class="chip engine">待引擎</span></td><td class='note'>3.x 引擎没有 MCP 服务</td></tr></tbody></table>
+<h2>工程</h2><table><thead><tr><th>2.x GUI</th><th>web 面板</th><th>结论</th><th>说明</th></tr></thead><tbody><tr><td>（无）</td><td>下载页改 SSE 订阅、20 秒轮询兜底；任务操作全部落到引擎</td><td><span class="chip added">本轮补齐</span></td><td class='note'>本轮把「看起来能点但只改本地状态」的按钮接回引擎</td></tr></tbody></table>
+<h2>端到端验收</h2>
+<p class="sub">入口 https://<web 入口>:9443（Authelia 登录后可见） · 脚本 <code>verify/verify_parity.py（deploy-all.sh --verify 或 dm/b23/web/with-tmp-router.sh 调用）</code></p>
+<table><thead><tr><th>检查项</th><th>结果</th><th>备注</th></tr></thead><tbody><tr><td>真实入口页面渲染（无鉴权临时域名，Playwright 真浏览器）</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>解析页出现「解析记录」入口</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>首次打开解析记录为空状态</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>批量解析：两条链接 → 同一个会话 2 个来源</td><td><span class='chip synced'>通过</span></td><td class='note'>POST /api/parse 返回 sources=2</td></tr>
+<tr><td>解析记录落盘（重启后仍在）</td><td><span class='chip synced'>通过</span></td><td class='note'>data/web-parse-history.json</td></tr>
+<tr><td>粘贴真实链接回车解析出结果</td><td><span class='chip synced'>通过</span></td><td class='note'>标题与封面来自引擎</td></tr>
+<tr><td>解析记录列出刚解析的那条，可点回</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>下载页有「清除记录」</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>任务菜单有「复制链接 / 重新解析 / 删除」</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>下载设置有限速，写入引擎 config</td><td><span class='chip synced'>通过</span></td><td class='note'>download.speed_limit_mib_s = 2.5</td></tr>
+<tr><td>限速留空能清回不限</td><td><span class='chip synced'>通过</span></td><td class='note'>读回 null</td></tr>
+<tr><td>网络设置有国内 / 海外 CDN 镜像</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>账号入口显示引擎里的昵称，点开是账号卡（不是扫码）</td><td><span class='chip synced'>通过</span></td><td class='note'><账号昵称> · 大会员</td></tr>
+<tr><td>账号卡带会员状态与退出登录</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>收藏面板列出入库的三个入口</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>点「历史记录」走真解析（20 条）</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>媒体库「接管目录…」把 /downloads 已有文件登记进来</td><td><span class='chip synced'>通过</span></td><td class='note'>登记 45 项（1 → 46 个作品）</td></tr>
+<tr><td>再接管一次是幂等的</td><td><span class='chip synced'>通过</span></td><td class='note'>已在库 45，未识别 1</td></tr>
+<tr><td>收藏夹清单（我创建的 + 我收藏的）</td><td><span class='chip synced'>通过</span></td><td class='note'>70 个：默认收藏夹 140 项、塞尔达 10 项…</td></tr>
+<tr><td>解析结果封面经 /api/cover 取回真图</td><td><span class='chip synced'>通过</span></td><td class='note'>651508 bytes</td></tr>
+<tr><td>按来源键反查封面（媒体库用）</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>解析页卡片显示真实封面</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>媒体库海报墙显示真实封面</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>收藏面板显示我创建的收藏夹列表</td><td><span class='chip synced'>通过</span></td><td class='note'>70 个名字可见</td></tr>
+<tr><td>收藏面板五类子菜单齐全（收藏夹 / 订阅合集 / 追番追剧 / 稍后再看 / 历史记录）</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>收藏夹与订阅合集分开（50 / 20）</td><td><span class='chip synced'>通过</span></td><td class='note'></td></tr>
+<tr><td>订阅合集点开后解析出内容（原来用错 mid 是空列表）</td><td><span class='chip synced'>通过</span></td><td class='note'>【纪伯达宇宙】重制版 29 项</td></tr>
+<tr><td>追番追剧列出内容</td><td><span class='chip synced'>通过</span></td><td class='note'>24 部：凡人修仙传、名侦探柯南…</td></tr></tbody></table>
+<h2>截图</h2>
+<div class="gallery"><figure><img src='shots/ui-30-parse-history.png' alt='解析记录入口（空状态）'><figcaption>解析记录入口（空状态）</figcaption></figure>
+<figure><img src='shots/ui-31-parse-live.png' alt='真实链接解析结果'><figcaption>真实链接解析结果</figcaption></figure>
+<figure><img src='shots/ui-32-parse-history-filled.png' alt='解析记录列出刚解析的那条'><figcaption>解析记录列出刚解析的那条</figcaption></figure>
+<figure><img src='shots/ui-33-downloads-menu.png' alt='任务菜单：复制链接 / 重新解析 / 删除'><figcaption>任务菜单：复制链接 / 重新解析 / 删除</figcaption></figure>
+<figure><img src='shots/ui-34-settings-limit.png' alt='下载设置里的限速与 CDN 镜像'><figcaption>下载设置里的限速与 CDN 镜像</figcaption></figure>
+<figure><img src='shots/ui-23-vnc-novnc.png' alt='2.x GUI 通过 noVNC 打开（对照基准）'><figcaption>2.x GUI 通过 noVNC 打开（对照基准）</figcaption></figure>
+<figure><img src='shots/ui-24-gui-parse.png' alt='2.x GUI 的解析页（合集 29 项、逐项勾选）'><figcaption>2.x GUI 的解析页（合集 29 项、逐项勾选）</figcaption></figure></div>
+</body></html>

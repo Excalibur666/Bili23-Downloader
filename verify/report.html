@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Bili23 Web 面板 · 公网入口与下载闭环验收（2026-12-02）</title>
+<style>
+  body { font: 15px/1.7 -apple-system, "Microsoft YaHei", sans-serif; max-width: 1100px; margin: 32px auto; padding: 0 20px; color: #1b2330; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-top: 30px; border-left: 4px solid #1A8FE3; padding-left: 10px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid #dde3ec; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f5f8fc; }
+  figure { margin: 18px 0 26px; }
+  img { width: 100%; border: 1px solid #dde3ec; border-radius: 6px; }
+  figcaption { color: #5b6678; font-size: 13px; margin-top: 6px; }
+  .note { background: #fff8e6; border: 1px solid #ffe2a8; padding: 10px 14px; border-radius: 6px; }
+  code { background: #f2f5f9; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Bili23 Web 面板 · 公网入口与下载闭环验收</h1>
+<p>日期 2026-12-02 · 入口 <code>https://<web 入口>:9443</code>（Traefik → bili23-web:6081）</p>
+
+<div class="note">
+口径：本页 <strong>全部截图都是 A 层「真浏览器页面实拍」</strong>——Playwright headless Chromium 经公司代理打开真实 URL 截的原图，没有任何一张是 JSON/日志渲染成的图。
+功能验收在切换正式域名之前用一次性域名 <code><一次性的验收入口></code> 完成（同一个 Traefik、同一个容器、同一份前端），随后换成正式域名并挂 authelia，补拍第 6 条。
+</div>
+
+<h2>结论与证据点</h2>
+<table>
+<tr><th>#</th><th>结论</th><th>证据</th></tr>
+<tr><td>1</td><td>面板能从公网按域名打不开就不能算通；这里打开的是真页面（标题、导航、内容区都在）</td><td>图 1</td></tr>
+<tr><td>2</td><td>解析走的是真引擎：粘真实链接得到真实标题、真实时长、真实来源类别（USER_UPLOADS）</td><td>图 2</td></tr>
+<tr><td>3</td><td>下载入口弹的是下载选项对话框（画质/编码/附加内容/保存），不再是假按钮</td><td>图 3</td></tr>
+<tr><td>4</td><td>确认后条目真的进了引擎任务队列（toast「已加入下载队列：1 项」）</td><td>图 4</td></tr>
+<tr><td>5</td><td>下载页显示的是引擎里的真任务：进行中 1、进度条、0 B/s、预计不到 1 分钟</td><td>图 5</td></tr>
+<tr><td>6</td><td>完成后显示真实体积 25.1 MB 与「已入库」；重复条目被判「已存在，已跳过」并给出媒体库入口</td><td>图 6</td></tr>
+<tr><td>7</td><td>正式域名挂 authelia 后，匿名访问被 forward-auth 挡到登录页，<code>rd</code> 指回面板；<code>/api/health</code> 同样被挡（curl 302）</td><td>图 7</td></tr>
+<tr><td>8</td><td>登录弹窗接的是真链路：后端起 <code>bili23 login qr</code>（用 script(1) 造 TTY），把 CLI 打在 stderr 的 Unicode 半块二维码解析成矩阵，前端画成真二维码（1241 个 rect，三个定位角齐全）可被手机扫描；取消后后端状态为 <code>cancelled</code>、引擎 <code>logged_in</code> 仍为 false、侧栏仍显示「登录」——不会误判成已登录</td><td>图 8</td></tr>
+<tr><td>9</td><td>媒体库页读的是引擎的库：标题栏「1 个作品 · 3 个条目 · 414 MB」、作品卡片带真实条目数与登记年份</td><td>图 9</td></tr>
+<tr><td>10</td><td>作品详情抽屉列出真实变体与文件：480P · AVC · mp4（138 MB）、1080P+ · AVC · mp4，状态「存在」，路径 <code>/downloads/…mp4</code></td><td>图 10</td></tr>
+</table>
+
+<figure>
+  <img src="shots/ui-00-home.png" alt="公网域名打开 Bili23 面板首页：标题栏、左侧导航、解析页内容区正常渲染">
+  <figcaption>图 1 · 公网入口打开面板首页（真浏览器实拍）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-01-parse-live.png" alt="粘贴真实 BV 链接后解析出真实稿件：官方 MV 标题、3 分 33 秒、USER_UPLOADS、1 个条目">
+  <figcaption>图 2 · 真实链接解析结果为真数据（标题/时长/来源类别/条目数）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-02-download-dialog.png" alt="下载选项对话框：画质最高可用 1080P 高码率、音频 192K、编码 AVC、附加内容与保存页签">
+  <figcaption>图 3 · 下载选项对话框（真前端，不再是点不动的假按钮）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-03-queued.png" alt="点击开始下载后的 toast：已加入下载队列 1 项，带查看入口">
+  <figcaption>图 4 · 确认下载后入队提示</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-04-downloading.png" alt="下载页：进行中 1 个任务，进度条 0%，速度 0 B/s，标题为真实稿件名，右上角显示 1 个任务下载中">
+  <figcaption>图 5 · 下载页显示引擎里正在跑的真任务（进行中 1）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-05-done.png" alt="下载页已完成分区：一条显示 25.1 MB 已入库，另外几条显示已存在已跳过并提供在媒体库中查看">
+  <figcaption>图 6 · 完成状态带真实体积与入库结果；重复条目按媒体库查重跳过</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-06-auth.png" alt="访问面板域名被重定向到 Authelia 登录页，地址栏带 rd 参数指回面板地址">
+  <figcaption>图 7 · 正式域名挂 authelia 后匿名访问被挡到登录页</figcaption>
+</figure>
+
+<h2>这次为了「能下载」修掉的后端问题</h2>
+<table>
+<tr><th>问题</th><th>现象</th><th>处理</th></tr>
+<tr><td>镜像里没有 ffmpeg / ffprobe</td><td>点下载后进程立刻退，<code>MEDIA_FFMPEG_MISSING</code>，任务库始终为空</td><td>从飞牛自带 <code>/usr/trim/lib/mediasrv</code> 拷 ffmpeg 8.1.1 + 组件库到容器 <code>/app/bin</code>、<code>/app/lib</code>，ldconfig；<code>doctor</code> 三项 ffmpeg/ffprobe 检查转 ok；<code>docker commit</code> 固化（420 MB）</td></tr>
+<tr><td>没有默认输出目录</td><td><code>download</code> 报 <code>ARG_INVALID: output_dir</code></td><td><code>config set download.default_dir /downloads</code></td></tr>
+<tr><td>多条目同时下载会互撞</td><td>引擎同一数据目录只允许一个进程（<code>data/engine.lock</code>），连点会全部 <code>IO_ENGINE_BUSY</code></td><td>服务端加下载排队：<code>/api/download</code> 立即返回 <code>{status:"queued"}</code>，后台按提交顺序串行跑</td></tr>
+</table>
+
+<h2>配套工具：一条命令部署 + 验收</h2>
+<p><code>dm/b23/web/deploy-all.sh</code> 把「pnpm 构建 → 拆片上传（带重试与代理回退）→ 容器内拼片换 index.html → （可选）换服务端并 commit → （可选）起临时域名跑浏览器验收 → 复原 Traefik」串成一条命令：</p>
+<pre>bash dm/b23/web/deploy-all.sh                 # 只部署前端
+bash dm/b23/web/deploy-all.sh --server        # 顺便把 server/index.mjs 换进容器并 commit
+bash dm/b23/web/deploy-all.sh --verify        # 部署后起临时域名跑 b23ui/verify/verify_smoke.py 并复原</pre>
+<p>本轮的三张新截图就是它跑 <code>--verify</code> 时自动产出的（退出码 0）。脚本对分片总大小做校验，拼片前先算数，大小不符直接中止、不动线上 bundle；搜索面板这类动态 chunk 也会一起上传并清理旧的。</p>
+<h2>另两项（测量数据，非截图）</h2>
+<p>下载页改为订阅 <code>/api/events</code>：实测页面只建立 <strong>1 条 EventSource 连接</strong>；提交一个下载后，第一个 <code>/api/tasks</code> 刷新在 <strong>1.09 秒</strong>内发生（此前要等 4 秒轮询）。轮询保留为 20 秒兜底。这项改动没有独立的界面外观，因此以测量数据记录，不配图。</p>
+
+<h2>仍未覆盖的部分</h2>
+<ul>
+<li>登录链路已接成真（扫码），但「扫码成功」这一步需要真人拿手机扫，我无法代劳；在此之前引擎侧仍是 <code>logged_in: false</code>，实测只能拉到 480P（AVC 852×480）。</li>
+<li>收藏面板只覆盖引擎能做的三件事（稍后再看 / 历史记录 / 粘贴收藏夹链接）；「列出我创建的收藏夹清单」要等 CLI 补接口。</li>
+<li>设置页外观分组仍是前端本地偏好（那部分本来就只作用于界面）；引擎配置分组已全部接真。</li>
+<li>命名规则页的<strong>引擎配置</strong>（时区 / 260 兼容 / 附加文件限定词）已接真并写回引擎；但下面的可视化模板编辑器仍是设计稿演示——引擎只执行内置规则，自定义模板还不支持落盘与执行。</li>
+<li>authelia 之后的实际操作（登录进去点一遍）需要你的会话，我这边没有账号，无法代劳。</li>
+</ul>
+
+<figure>
+  <img src="shots/ui-08-login-qr.png" alt="登录弹窗里是真实二维码（由 CLI 输出解析而来），下方提示用哔哩哔哩手机客户端扫码">
+  <figcaption>图 8 · 扫码登录（真二维码，来自引擎的 login qr 输出）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-09-library.png" alt="媒体库页显示引擎库里的 1 个作品、3 个条目、414 MB，卡片为真实条目">
+  <figcaption>图 9 · 媒体库页（真实数据，不再是 demo 的 48 个假作品）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-10-library-detail.png" alt="作品详情抽屉：480P/1080P+ 变体、文件大小、存在状态与 /downloads 下的真实路径">
+  <figcaption>图 10 · 作品详情：真实变体、体积、文件状态与路径</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-11-naming.png" alt="命名规则页顶部的引擎命名设置：时区 local、兼容 260 路径开关、弹幕/字幕/元数据限定词，均为引擎真实配置值">
+  <figcaption>图 11 · 命名规则页：引擎命名设置（真实配置）+ 模板编辑器的说明</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-12-naming-saved.png" alt="把弹幕文件限定词改成弹幕WEB测试后出现绿色“已保存 naming.qualifiers.danmaku”，配置已写回引擎">
+  <figcaption>图 12 · 改限定词后写回引擎（已保存 naming.qualifiers.danmaku）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-13-settings.png" alt="设置页的下载分组：默认保存位置 /downloads、同时下载数 1、单任务连接数 4、重试 5 次、下载内容音视频、画质与编码优先级，值都来自引擎配置">
+  <figcaption>图 13 · 设置页的引擎配置（真值）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-14-settings-saved.png" alt="把单任务连接数改为 6 后出现“已保存 download.connections_per_task”，配置已写回引擎">
+  <figcaption>图 14 · 改单任务连接数后写回引擎</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-15-favorites.png" alt="收藏弹出面板：粘贴收藏夹链接的输入框、稍后再看、历史记录两个快捷入口，并注明引擎没有列出账号收藏夹清单的接口">
+  <figcaption>图 15 · 收藏面板（真入口 + 能力边界说明）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-16-favorites-history.png" alt="点历史记录后新开的解析标签，列出账号真实的 20 条观看历史，标题与时长均来自 B 站接口">
+  <figcaption>图 16 · 历史记录走真解析（真实 20 条）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-17-search-library.png" alt="全局搜索框输入 Never Gonna 后同时出现下载任务分组（7 条）与媒体库分组，条目均为引擎里的真实数据">
+  <figcaption>图 17 · 全局搜索命中真实下载任务与媒体库条目</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-18-naming-readonly.png" alt="命名规则页：提示条写明只读预览，下方模板编辑器不可编辑，顶部引擎命名设置仍可修改">
+  <figcaption>图 18 · 命名页模板编辑器只读（inert）</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-19-about.png" alt="设置页关于分组：引擎版本 3.0.0-alpha.0、平台 linux x86_64、引擎路径 /app/bin/bili23、数据目录 /data，下方有检查更新按钮">
+  <figcaption>图 19 · 关于页读到真引擎信息</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-21-update.png" alt="点击检查更新后出现提示：已是最新，当前 3.0.0-alpha.0，官方最新 2.21.0">
+  <figcaption>图 20 · 检查更新返回真实结果</figcaption>
+</figure>
+
+<figure>
+  <img src="shots/ui-20-logs.png" alt="高级页：运行诊断列出 12 项检查结果（ffmpeg/ffprobe/目录/锁均正常，network/update 跳过），下方针列出 /data/logs 的真实日志文件并展开尾部 200 行">
+  <figcaption>图 21 · 诊断结果与真实日志尾部</figcaption>
+</figure>
+
+</body>
+</html>
