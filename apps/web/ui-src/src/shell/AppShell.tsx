@@ -138,6 +138,28 @@ const useStyles = makeStyles({
     position: "relative",
   },
   page: { position: "absolute", inset: 0, display: "flex", flexDirection: "column" },
+  // ---- 手机（<768px）：导航收到底部标签栏，标题栏只留标志与搜索 ----
+  rootPhone: { gridTemplateRows: "44px 1fr 58px", gridTemplateAreas: `"title title" "main main" "nav nav"` },
+  navPhone: {
+    flexDirection: "row",
+    overflowX: "auto",
+    padding: "6px 8px",
+    gap: "4px",
+    borderTop: "1px solid var(--b23-stroke)",
+    background: "var(--b23-app)",
+  },
+  navItemPhone: {
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: "6px",
+    padding: "8px 12px",
+    fontSize: tokens.fontSizeBase200,
+    flexShrink: 0,
+    whiteSpace: "nowrap",
+  },
+  titlePhone: { gridTemplateColumns: "auto minmax(0, 1fr) auto", paddingLeft: "10px", gap: "8px" },
+  brandPhone: { fontSize: tokens.fontSizeBase200 },
   // ---- 侧栏贯通布局（简约，macOS 风格）----
   rootSidebar: { gridTemplateRows: "52px 1fr", gridTemplateAreas: `"nav title" "nav main"` },
   navSidebar: { background: "var(--b23-app)", borderRight: "1px solid var(--b23-stroke)", padding: "0 10px 10px", gap: "2px" },
@@ -164,14 +186,14 @@ const NAV: { id: Page; label: string; icon: React.ReactElement; iconOn: React.Re
   { id: "naming", label: "命名规则", icon: <Rename24Regular />, iconOn: <Rename24Filled /> },
 ];
 
-function useWide() {
-  const [wide, setWide] = useState(() => innerWidth >= 1100);
+function useViewport() {
+  const [vp, setVp] = useState(() => ({ wide: innerWidth >= 1100, phone: innerWidth < 768 }));
   useEffect(() => {
-    const on = () => setWide(innerWidth >= 1100);
+    const on = () => setVp({ wide: innerWidth >= 1100, phone: innerWidth < 768 });
     addEventListener("resize", on);
     return () => removeEventListener("resize", on);
   }, []);
-  return wide;
+  return vp;
 }
 
 export function AppShell() {
@@ -190,7 +212,8 @@ export function AppShell() {
   // 徽标只数"正在下载 / 合并中"的任务，排队的不算，避免长期显示 99+
   const active = useDownloads((x) => x.tasks.filter((t) => t.status === "downloading" || t.status === "merging").length);
   const tick = useDownloads((x) => x.tick);
-  const wide = useWide();
+  // 宽（≥1100）才展开带文字的导航；手机（<768）导航收到底部标签栏；中间是平板窄栏
+  const { wide, phone } = useViewport();
   // 展开式导航只在窗口足够宽时生效，窄窗口一律收成窄栏（借鉴竞品 B）
   const pill = (navStyle === "auto" ? dir.nav === "expanded" : navStyle === "expanded") && wide;
   const sidebar = dir.layout === "sidebar";
@@ -215,7 +238,7 @@ export function AppShell() {
     return (
       <button
         key={n.id}
-        className={mergeClasses(s.navItem, pill ? s.navItemPill : s.navItemRail, on && s.navItemActive, !dir.navIndicator && s.navItemNeutral)}
+        className={mergeClasses(s.navItem, pill ? s.navItemPill : s.navItemRail, phone && s.navItemPhone, on && s.navItemActive, !dir.navIndicator && s.navItemNeutral)}
         onClick={() => setPage(n.id)}
         data-nav={n.id}
         aria-current={on ? "page" : undefined}
@@ -287,9 +310,9 @@ export function AppShell() {
   );
 
   return (
-    <div className={mergeClasses(s.root, sidebar && s.rootSidebar)}>
+    <div className={mergeClasses(s.root, sidebar && s.rootSidebar, phone && s.rootPhone)}>
       {sidebar ? (
-        <header className={mergeClasses(s.title, s.titleSidebar)}>
+        <header className={mergeClasses(s.title, s.titleSidebar, phone && s.titlePhone)}>
           <div className={s.pageTitle}>
             {PAGE_TITLE[page]}
             {!pill && <div style={{ width: "min(520px, 100%)", fontWeight: 400 }}>{linkInput}</div>}
@@ -297,8 +320,8 @@ export function AppShell() {
           {controls}
         </header>
       ) : (
-        <header className={s.title}>
-          <div className={s.brand}>
+        <header className={mergeClasses(s.title, phone && s.titlePhone)}>
+          <div className={mergeClasses(s.brand, phone && s.brandPhone)}>
             {mac && <TrafficLights className={s.lightsGap} />}
             <AppMark size={22} />
             Bili23 Downloader
@@ -308,8 +331,8 @@ export function AppShell() {
         </header>
       )}
 
-      <nav className={mergeClasses(s.nav, pill ? s.navPill : s.navRail, sidebar && s.navSidebar)} aria-label="主导航">
-        {sidebar && (
+      <nav className={mergeClasses(s.nav, pill ? s.navPill : s.navRail, sidebar && s.navSidebar, phone && s.navPhone)} aria-label="主导航">
+        {sidebar && !phone && (
           <div className={s.sideBrand} style={pill ? undefined : { justifyContent: "center", padding: 0 }}>
             {/* macOS：红绿灯占据侧栏左上角；窄栏放不下标志，只留红绿灯 */}
             {mac && <TrafficLights className={pill ? s.lightsGap : undefined} />}
@@ -317,17 +340,17 @@ export function AppShell() {
             {pill && "Bili23 Downloader"}
           </div>
         )}
-        {sidebar && pill && linkInput}
-        {sidebar && pill && <div className={s.sideLabel}>下载器</div>}
+        {sidebar && pill && !phone && linkInput}
+        {sidebar && pill && !phone && <div className={s.sideLabel}>下载器</div>}
         {navButton(NAV[0])}
         {favButton}
         {NAV.slice(1).map(navButton)}
-        <div className={s.spacer} />
+        {!phone && <div className={s.spacer} />}
         {/* 账号：已登录时是账号卡（头像来自引擎、可退出），未登录时点开扫码 */}
         {loggedIn ? (
           <Popover positioning="above-start">
             <PopoverTrigger disableButtonEnhancement>
-              <button className={mergeClasses(s.navItem, pill ? s.navItemPill : s.navItemRail)} title={profile?.uname ? `账号：${profile.uname}` : "账号"}>
+              <button className={mergeClasses(s.navItem, pill ? s.navItemPill : s.navItemRail, phone && s.navItemPhone)} title={profile?.uname ? `账号：${profile.uname}` : "账号"}>
                 <Avatar
                   size={pill ? 28 : 32}
                   name={profile?.uname || "账号"}
@@ -369,7 +392,7 @@ export function AppShell() {
           </Popover>
         ) : (
           <button
-            className={mergeClasses(s.navItem, pill ? s.navItemPill : s.navItemRail)}
+            className={mergeClasses(s.navItem, pill ? s.navItemPill : s.navItemRail, phone && s.navItemPhone)}
             onClick={() => setLoginOpen(true)}
             title="未登录，点击扫码登录"
           >

@@ -10,11 +10,43 @@ import { PAGE_PAD, PageTitle } from "./PageTitle";
 export const PANE_SIDE_WIDTH = 220;
 
 const useStyles = makeStyles({
-  root: { display: "grid", gridTemplateColumns: `${PANE_SIDE_WIDTH}px minmax(0,1fr)`, height: "100%" },
-  side: { padding: `${PAGE_PAD.top}px 10px`, borderRight: "1px solid var(--b23-stroke)", display: "flex", flexDirection: "column", gap: "2px", overflowY: "auto" },
+  root: {
+    display: "grid",
+    gridTemplateColumns: `${PANE_SIDE_WIDTH}px minmax(0,1fr)`,
+    height: "100%",
+    // 手机：侧栏收为顶部的横向分类条
+    "@media (max-width: 767px)": {
+      gridTemplateColumns: "minmax(0,1fr)",
+      gridTemplateRows: "auto minmax(0,1fr)",
+    },
+  },
+  side: {
+    padding: `${PAGE_PAD.top}px 10px`,
+    borderRight: "1px solid var(--b23-stroke)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "2px",
+    overflowY: "auto",
+    "@media (max-width: 767px)": {
+      flexDirection: "row",
+      overflowX: "auto",
+      overflowY: "hidden",
+      borderRight: "none",
+      borderBottom: "1px solid var(--b23-stroke)",
+      maxHeight: "132px",
+      padding: "6px 10px",
+    },
+  },
   // 侧栏左内边距 10px + 10px = 页面统一的 20px
-  title: { padding: `0 ${PAGE_PAD.left - 10}px 12px` },
-  main: { overflow: "auto", padding: "18px 28px 60px" },
+  title: {
+    padding: `0 ${PAGE_PAD.left - 10}px 12px`,
+    "@media (max-width: 767px)": { display: "none" },
+  },
+  main: {
+    overflow: "auto",
+    padding: "18px 28px 60px",
+    "@media (max-width: 767px)": { padding: "12px 14px 80px" },
+  },
   smooth: { scrollBehavior: "smooth" },
   // 内容区拉通到右边（与下载页一致），不再限制最大宽度
   content: {},

@@ -48,7 +48,9 @@ import { SAMPLES } from "../../mock/naming";
 import { useNaming } from "../../store";
 import { fakePath } from "../naming/fakeRender";
 import { Cover } from "../../components/Cover";
+import { DirPickerDialog } from "../../components/EngineDialogs";
 import { OptionGroup, OptionRow, fitListbox } from "../../components/OptionList";
+import { api } from "../../api";
 import { enter } from "../../theme/motion";
 
 // ---------- 选项（前端草稿；"记住为默认"时写回设置） ----------
@@ -93,7 +95,8 @@ export const useDownloadOptions = create<Opts>((set) => ({
   coverFmt: "JPG",
   chapters: true,
   nfo: true,
-  dir: "D:\\Videos\\Bili23",
+  /** 保存目录：打开弹窗时从设置（download.default_dir）同步，可点选修改 */
+  dir: "",
   ruleId: null,
   skipNextTime: false,
   set: (p) => set(p),
@@ -152,7 +155,13 @@ const sizeOf = (kbps: number, sec: number) => (kbps * 1000 * sec) / 8;
 
 const useStyles = makeStyles({
   surface: { maxWidth: "880px", width: "calc(100vw - 48px)" },
-  body: { display: "grid", gridTemplateColumns: "minmax(0,1fr) 260px", gap: "16px", minHeight: "460px" },
+  body: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr) 260px",
+    gap: "16px",
+    minHeight: "460px",
+    "@media (max-width: 720px)": { gridTemplateColumns: "minmax(0,1fr)" },
+  },
   pageScroll: { maxHeight: "min(520px, calc(100vh - 260px))", overflowY: "auto", paddingRight: "4px", display: "grid", gap: "12px", alignContent: "start" },
   side: { display: "grid", gap: "10px", alignContent: "start", padding: "12px", borderRadius: "var(--b23-r-l)", background: tokens.colorNeutralBackground2, border: "1px solid var(--b23-stroke)" },
   kv: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", fontSize: tokens.fontSizeBase200 },
@@ -203,6 +212,10 @@ export function DownloadOptionsDialog({
   const [sourceId, setSourceId] = useState(initialSource);
   const [fetching, setFetching] = useState(true);
   const source = items.find((i) => i.id === sourceId) ?? items[0];
+  // 目录选择器（浏览的是引擎/容器内的路径）
+  const [picker, setPicker] = useState<{ open: boolean; initial: string }>({ open: false, initial: "/" });
+  // 打开时把保存目录同步成设置里的 download.default_dir；只在首次打开时同步，避免覆盖本次会话里手动改过的值
+  const [synced, setSynced] = useState(false);
 
   // 换预览来源时，模拟一次"获取媒体信息"
   useEffect(() => {
@@ -217,6 +230,19 @@ export function DownloadOptionsDialog({
       setTab("media");
     }
   }, [open, initialSource]);
+
+  // 首次打开时，从设置同步真实保存目录（download.default_dir）；读不到就保持空，由用户点选
+  useEffect(() => {
+    if (!open || synced) return;
+    setSynced(true);
+    api
+      .config()
+      .then((cfg) => {
+        const d = (cfg.doc as { download?: { default_dir?: string } } | undefined)?.download?.default_dir;
+        if (d) o.set({ dir: d });
+      })
+      .catch(() => {});
+  }, [open, synced]);
 
   const stream = o.quality === "auto" ? VIDEO[0] : (VIDEO.find((v) => v.label === o.quality) ?? VIDEO[0]);
   const codec: Codec = o.codec === "auto" ? "AVC" : (stream.kbps[o.codec] ? o.codec : "HEVC");
@@ -431,12 +457,15 @@ export function DownloadOptionsDialog({
       <OptionGroup>
         <OptionRow
           label="保存到"
+          desc="与设置 → 下载的默认保存目录一致；点右侧文件夹图标可以在引擎里浏览选择"
           control={
             <Input
               value={o.dir}
               onChange={(_, d) => o.set({ dir: d.value })}
               style={{ width: 260 }}
-              contentAfter={<Button appearance="transparent" size="small" icon={<Folder20Regular />} aria-label="选择文件夹" />}
+              contentAfter={
+                <Button appearance="transparent" size="small" icon={<Folder20Regular />} aria-label="选择文件夹" onClick={() => setPicker({ open: true, initial: o.dir || "/" })} />
+              }
             />
           }
         />
@@ -464,7 +493,7 @@ export function DownloadOptionsDialog({
               </Text>
               {samples.map((sm, i) => (
                 <div key={i} className={s.path}>
-                  {o.dir}\{fakePath(rule, sm).replace(/\//g, "\\")}
+                  {o.dir && (o.dir.includes("/") ? `${o.dir}/${fakePath(rule, sm)}` : `${o.dir}\\${fakePath(rule, sm).replace(/\//g, "\\")}`)}
                 </div>
               ))}
             </>
@@ -478,6 +507,7 @@ export function DownloadOptionsDialog({
   );
 
   return (
+    <>
     <Dialog open={open} onOpenChange={(_, d) => !d.open && onCancel()}>
       <DialogSurface className={s.surface}>
         <DialogBody>
@@ -577,5 +607,15 @@ export function DownloadOptionsDialog({
         </DialogBody>
       </DialogSurface>
     </Dialog>
+    <DirPickerDialog
+      open={picker.open}
+      initial={picker.initial}
+      onOpenChange={(v) => setPicker((p) => ({ ...p, open: v }))}
+      onPick={(p) => {
+        o.set({ dir: p });
+        setPicker((q) => ({ ...q, open: false }));
+      }}
+    />
+    </>
   );
 }

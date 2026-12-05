@@ -715,7 +715,10 @@ export function ParsePage() {
           timeout: 4500,
         });
       } else {
-        Promise.allSettled(urls.map((u) => api.download(u))).then((rs) => {
+        // 保存目录：对话框里点选的目录（已同步自设置 download.default_dir），有值就透传给引擎的 -o
+        const outDir = useDownloadOptions.getState().dir || "";
+        const withDir = outDir ? ["-o", outDir] : [];
+        Promise.allSettled(urls.map((u) => api.download(u, withDir))).then((rs) => {
           const bad = rs.filter((r) => r.status === "rejected").length;
           if (bad) {
             dispatchToast(<Toast>{bad} 项投递失败，检查登录状态后重试</Toast>, { intent: "error", timeout: 5000 });

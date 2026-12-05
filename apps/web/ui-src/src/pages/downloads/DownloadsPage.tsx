@@ -96,6 +96,12 @@ const useStyles = makeStyles({
     border: "1px solid transparent",
     ":hover": { background: "var(--b23-card-hover)" },
     ":hover .b23-actions": { opacity: 1 },
+    // 手机：收起第四列（副标题/进度元信息），行高更紧凑
+    "@media (max-width: 767px)": {
+      gridTemplateColumns: "24px 56px minmax(0, 1fr) 92px",
+      gap: "8px",
+      padding: "0 6px",
+    },
   },
   rowSel: { border: "1px solid var(--b23-brand)", background: "var(--b23-brand-softer)" },
   thumb: { width: "72px", height: "40px", borderRadius: "var(--b23-r-s)", overflow: "hidden" },
